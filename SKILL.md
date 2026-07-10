@@ -1,5 +1,5 @@
 ---
-name: chatlog-ops
+name: vtech-save-logs
 description: Use when user asks to save chat logs, preview save targets, write immediately, generate summaries/tags, and archive into workspace ChatLogs folders.
 ---
 
@@ -9,10 +9,9 @@ description: Use when user asks to save chat logs, preview save targets, write i
 
 This skill provides a safe, repeatable workflow for chat log persistence:
 
-1. Preview planned output files first.
-2. Save transcript markdown to workspace ChatLogs.
-3. Generate summary and classification tags.
-4. Archive by year/month and append a manifest record.
+1. Save transcript markdown to workspace ChatLogs immediately.
+2. Generate summary and classification tags.
+3. Archive by year/month and append a manifest record.
 
 ## When to Use
 
@@ -20,7 +19,7 @@ Use this skill when the user asks to:
 
 1. Save current chat/session logs.
 2. Save to current project under ChatLogs.
-3. Preview output file list and then write immediately.
+3. Write immediately without interactive confirmation.
 4. Generate summary/tags along with raw transcript.
 5. Keep team-shared log archive conventions.
 
@@ -30,12 +29,13 @@ Use this skill when the user asks to:
 - Use current workspace folder as target root.
 - Default transcript source: latest jsonl under VS Code Copilot transcripts.
 
-2. Build save plan.
-- Planned outputs:
-  - `ChatLogs/YYYY/MM/YYYY-MM-DD-AIChat.md`
-  - `ChatLogs/YYYY/MM/YYYY-MM-DD-summary.md`
+2. Resolve output targets.
+- Outputs:
+  - `ChatLogs/YYYY/MM/YYYY-MM-DD-HHMMSS-<session8>-AIChat.md`
+  - `ChatLogs/YYYY/MM/YYYY-MM-DD-HHMMSS-<session8>-summary.md`
+  - `ChatLogs/latest-AIChat.md`
+  - `ChatLogs/latest-summary.md`
   - `ChatLogs/manifest.jsonl`
-- Print file path, action, and purpose.
 
 3. Write outputs.
 - Save transcript markdown with UTF-8 BOM.
@@ -48,10 +48,14 @@ Use this skill when the user asks to:
 
 ## Output Rules
 
-1. Write directly after showing save plan.
+1. Write immediately when requested.
 2. Use workspace-local `ChatLogs` only.
 3. Preserve previous logs; append or create only.
-4. Keep deterministic naming by date.
+4. Use timestamped naming by default to avoid overwrite after clear/restart.
+5. Include transcript session short id in filename for stronger uniqueness and traceability.
+6. If duplicate exists in the same second, auto-append sequence suffix (`-01`, `-02`, ...).
+7. Keep `latest-*` aliases updated to the newest saved files.
+8. Do not ask `Confirm` or `Cancel` before writing.
 
 ## Script Entry
 
@@ -62,10 +66,11 @@ Use script:
 Recommended call:
 
 ```powershell
-& "$env:USERPROFILE\.copilot\skills\chatlog-ops\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path
+& "$env:USERPROFILE\.copilot\skills\vtech-save-logs\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path
 ```
 
 Optional params:
 
 1. `-SessionId <id>`: save a specific transcript id.
 2. `-SkipSummary`: save transcript only.
+3. `-DateOnlyName`: use legacy `YYYY-MM-DD-*` naming (may overwrite).

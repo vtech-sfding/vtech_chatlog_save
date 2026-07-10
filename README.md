@@ -1,14 +1,13 @@
-# chatlog-ops
+# vtech-save-logs
 
 ## Purpose
 
-`chatlog-ops` saves Copilot chat transcripts into the current workspace with:
+`vtech-save-logs` saves Copilot chat transcripts into the current workspace with:
 
-1. save-plan preview,
-2. direct write,
-3. transcript markdown,
-4. summary and tags,
-5. archive strategy.
+1. direct write,
+2. transcript markdown,
+3. summary and tags,
+4. archive strategy.
 
 Default transcript format is human-readable Q/A sections.
 
@@ -23,26 +22,26 @@ Under current workspace root:
 ## How It Works
 
 1. Find transcript source (latest jsonl by default).
-2. Build and print save plan.
+2. Resolve output targets.
 3. Write transcript and summary.
 4. Append manifest record.
 
 ## Manual Command
 
 ```powershell
-& "$env:USERPROFILE\.copilot\skills\chatlog-ops\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path
+& "$env:USERPROFILE\.copilot\skills\vtech-save-logs\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path
 ```
 
 Readable format (default):
 
 ```powershell
-& "$env:USERPROFILE\.copilot\skills\chatlog-ops\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path -Format Readable
+& "$env:USERPROFILE\.copilot\skills\vtech-save-logs\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path -Format Readable
 ```
 
 Raw JSONL format (optional):
 
 ```powershell
-& "$env:USERPROFILE\.copilot\skills\chatlog-ops\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path -Format Raw
+& "$env:USERPROFILE\.copilot\skills\vtech-save-logs\scripts\save-chatlog.ps1" -WorkspaceRoot (Get-Location).Path -Format Raw
 ```
 
 ## Parameters
@@ -56,6 +55,6 @@ Raw JSONL format (optional):
 ## Notes
 
 1. This skill is user-level and reusable across projects.
-2. Save plan is shown, then files are written immediately.
+2. Files are written immediately without interactive confirmation.
 3. Existing files are updated, not deleted.
 4. Compatible with Code stable and Code Insiders transcript locations.

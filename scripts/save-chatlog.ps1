@@ -3,6 +3,7 @@ param(
     [string]$SessionId,
     [string]$TranscriptRoot,
     [switch]$SkipSummary,
+    [switch]$DateOnlyName,
     [ValidateSet('Readable', 'Raw')]
     [string]$Format = 'Readable'
 )
@@ -189,23 +190,49 @@ if ($null -eq $source) {
 
 $today = Get-Date
 $dateText = $today.ToString('yyyy-MM-dd')
+$timeText = $today.ToString('HHmmss')
 $year = $today.ToString('yyyy')
 $month = $today.ToString('MM')
 
 $chatLogsRoot = Join-Path $WorkspaceRoot 'ChatLogs'
 $archiveDir = Join-Path $chatLogsRoot (Join-Path $year $month)
-$chatFile = Join-Path $archiveDir "$dateText-AIChat.md"
-$summaryFile = Join-Path $archiveDir "$dateText-summary.md"
 $manifestFile = Join-Path $chatLogsRoot 'manifest.jsonl'
+$latestChatFile = Join-Path $chatLogsRoot 'latest-AIChat.md'
+$latestSummaryFile = Join-Path $chatLogsRoot 'latest-summary.md'
 
-$plan = @(
-    [pscustomobject]@{ Action = $(if (Test-Path $chatFile) { 'update' } else { 'create' }); Path = $chatFile; Purpose = 'human-readable Q/A markdown' },
-    [pscustomobject]@{ Action = $(if (Test-Path $summaryFile) { 'update' } else { 'create' }); Path = $summaryFile; Purpose = 'summary and tags' },
-    [pscustomobject]@{ Action = $(if (Test-Path $manifestFile) { 'append' } else { 'create' }); Path = $manifestFile; Purpose = 'archive manifest record' }
-)
+$sessionBase = [System.IO.Path]::GetFileNameWithoutExtension($source.Name)
+$sessionShort = ''
+if (-not [string]::IsNullOrWhiteSpace($sessionBase)) {
+    if ($sessionBase.Length -ge 8) {
+        $sessionShort = $sessionBase.Substring(0, 8)
+    }
+    else {
+        $sessionShort = $sessionBase
+    }
+}
 
-Write-Output 'Save Plan:'
-$plan | Format-Table -AutoSize | Out-String | Write-Output
+$timeStamp = if ($DateOnlyName) { $dateText } else { "$dateText-$timeText" }
+$fileStamp = if ([string]::IsNullOrWhiteSpace($sessionShort)) { $timeStamp } else { "$timeStamp-$sessionShort" }
+$chatFile = Join-Path $archiveDir "$fileStamp-AIChat.md"
+$summaryFile = Join-Path $archiveDir "$fileStamp-summary.md"
+
+# Ensure we never overwrite an existing chat/summary file pair.
+if ((Test-Path $chatFile) -or ((-not $SkipSummary) -and (Test-Path $summaryFile))) {
+    $seq = 1
+    while ($true) {
+        $suffix = ('-{0:D2}' -f $seq)
+        $chatCandidate = Join-Path $archiveDir "$fileStamp$suffix-AIChat.md"
+        $summaryCandidate = Join-Path $archiveDir "$fileStamp$suffix-summary.md"
+        if ((-not (Test-Path $chatCandidate)) -and ($SkipSummary -or (-not (Test-Path $summaryCandidate)))) {
+            $chatFile = $chatCandidate
+            $summaryFile = $summaryCandidate
+            break
+        }
+        $seq++
+    }
+}
+
+Write-Output 'Saving chat logs...'
 
 New-Item -Path $archiveDir -ItemType Directory -Force | Out-Null
 
@@ -213,6 +240,7 @@ $header = @(
     '# AI Chat Log',
     '',
     "- Date: $dateText",
+    "- SavedAt: $($today.ToString('yyyy-MM-dd HH:mm:ss'))",
     "- Source: $($source.FullName)",
     "- Format: $Format",
     '',
@@ -266,6 +294,7 @@ if (-not $SkipSummary) {
         '# Chat Summary',
         '',
         "- Date: $dateText",
+        "- SavedAt: $($today.ToString('yyyy-MM-dd HH:mm:ss'))",
         "- Source: $($source.FullName)",
         "- SessionStartRecords: $sessionCount",
         "- UserMessages: $userMsgCount",
@@ -275,7 +304,7 @@ if (-not $SkipSummary) {
         '',
         '## Archive Notes',
         '',
-        '1. Saved with confirmation gate.',
+        '1. Saved directly without confirmation gate.',
         '2. Stored under ChatLogs/YYYY/MM.',
         '3. Manifest updated for indexing.'
     )
@@ -283,12 +312,23 @@ if (-not $SkipSummary) {
     [System.IO.File]::WriteAllLines($summaryFile, $summary, (New-Utf8BomEncoding))
 }
 
+# Keep stable aliases for quickly opening the most recent chat artifacts.
+[System.IO.File]::Copy($chatFile, $latestChatFile, $true)
+if (-not $SkipSummary) {
+    [System.IO.File]::Copy($summaryFile, $latestSummaryFile, $true)
+}
+
 $record = [pscustomobject]@{
     timestamp = (Get-Date).ToString('s')
     workspace = $WorkspaceRoot
     transcript = $source.FullName
+    sessionId = $sessionBase
+    sessionShort = $sessionShort
     chatFile = $chatFile
     summaryFile = $(if ($SkipSummary) { $null } else { $summaryFile })
+    latestChatFile = $latestChatFile
+    latestSummaryFile = $(if ($SkipSummary) { $null } else { $latestSummaryFile })
+    naming = $(if ($DateOnlyName) { 'date-only' } else { 'date-time' })
     format = $Format
 }
 
@@ -306,5 +346,9 @@ Write-Output "- Transcript: $chatFile"
 Write-Output "- Format: $Format"
 if (-not $SkipSummary) {
     Write-Output "- Summary: $summaryFile"
+}
+Write-Output "- LatestChat: $latestChatFile"
+if (-not $SkipSummary) {
+    Write-Output "- LatestSummary: $latestSummaryFile"
 }
 Write-Output "- Manifest: $manifestFile"
